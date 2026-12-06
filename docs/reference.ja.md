@@ -221,7 +221,7 @@ MIMEの許可リストは意図的に狭く設定されています。受け入�
 | `GLM_KEY_FILE` | GLM使用時に必須 | グループ・その他ユーザーが読み取れない、シンボリックリンクではない通常ファイルの絶対パス。1行目はキー単体または`NAME=value`形式にします（`export`と引用符は禁止）。キー単体には`=`を含めず、`=`を使う場合は`NAME=value`形式にしてください。NAMEは`^[A-Z][A-Z0-9_]*$`に一致し、空でないキーには英数字と`.`、`_`、`-`のみ使用できます。 |
 | `REVIEW_GLM_MODEL` | `glm-5.4` | GLMアダプターのモデル。`^[A-Za-z0-9._-]+$`に一致する必要があります。アダプターの環境変数として指定します。現状の`run.sh`はこの上書き設定を転送しません。 |
 
-各レビューアダプターは要求するモデルを固定しています。codexは`gpt-6.2-astra`を`model_reasoning_effort=high`で、grokは`grok-4.7`を`--effort high`で要求します。kimiは`kimi-code/k3.1-pro`を要求し、effortはコマンドラインで渡さず、そのモデル別名に対する運用者のKimi設定（存在が必須）から決まります。glmは既定で`glm-5.4`を要求し、このAPIにはeffortの段階がなく推論が既定で有効なためeffort項目を送らず、応答の`model`が要求と異なる場合は拒否します。
+各レビューアダプターは要求するモデルを固定しています。codexは`gpt-6.2-astra`を`model_reasoning_effort=high`で、grokは`grok-4.7`を`--effort high`で要求します。kimiは`kimi-code/k3.1-pro`を要求し、effortはコマンドラインで渡さず、そのモデル別名に対する運用者のKimi設定（存在が必須）から決まります。glmは既定で`glm-5.4`を要求し、このAPIにはeffortの段階がなく推論が既定で有効なためeffort項目を送らず、応答が「`model`が要求と一致するJSONオブジェクトちょうど1つ」でない場合は拒否します。このときエラーには返ってきた値を出さず、決まった分類（`missing`、`invalid`、`different`）だけを示します。opusはClaude CLIにモデルもeffortも指定せず、実行時の設定ディレクトリ（`REVIEW_CLAUDE_CONFIG_DIR`）にあるCLIの既定設定に従います。
 
 <a id="review-lane-rotation-settings"></a>
 

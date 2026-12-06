@@ -124,26 +124,29 @@ unset glm_key
 if [ "$rc" -ne 0 ]; then
   exit "$rc"
 fi
-if ! jq -e --arg model "$model" 'type == "object" and .model == $model' \
-  "$response_file" >/dev/null 2>&1; then
-  got_model=$(jq -r 'if type == "object" and (.model | type == "string")
-    then "model:" + .model else "missing" end' "$response_file" 2>/dev/null) ||
-    got_model=missing
-  case "$got_model" in
-    model:*)
-      got_model=${got_model#model:}
-      [[ "$got_model" =~ ^[A-Za-z0-9._-]+$ ]] || got_model=invalid
-      ;;
-    *) got_model=missing ;;
-  esac
+# The body must be exactly one top-level JSON object whose string .model is the
+# requested model. Only fixed class words are printed, never server bytes.
+model_class=$(jq -r -s --arg model "$model" '
+  if length != 1 or (.[0] | type) != "object" or (.[0].model | type) != "string"
+  then "missing"
+  elif .[0].model == $model then "match"
+  elif (.[0].model | test("\\A[A-Za-z0-9._-]{1,128}\\z")) then "different"
+  else "invalid" end
+' "$response_file" 2>/dev/null) || model_class=missing
+case "$model_class" in
+  match|different|invalid) ;;
+  *) model_class=missing ;;
+esac
+if [ "$model_class" != match ]; then
   printf 'glm: response model mismatch (requested %s, got %s)\n' \
-    "$model" "$got_model" >&2
+    "$model" "$model_class" >&2
   exit 1
 fi
 [ ! -L "$candidate_file" ] || exit 2
 if [ -e "$candidate_file" ] && [ ! -f "$candidate_file" ]; then exit 2; fi
-if ! jq -e -r '
-  select(type == "object")
+if ! jq -e -r -s '
+  .[0]
+  | select(type == "object")
   | .content
   | select(type == "array")
   | map(select(type == "object" and .type == "text" and (.text | type == "string")) | .text)

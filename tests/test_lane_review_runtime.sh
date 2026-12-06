@@ -233,7 +233,17 @@ printf '%s\n' \
   'grep -F -x '\''header = "anthropic-version: 2023-06-01"'\'' "$config_file" >/dev/null || exit 84' \
   'grep -F -x '\''data-binary = "@glm-request.json"'\'' "$config_file" >/dev/null || exit 85' \
   'jq -e '\''.model == (env.REVIEW_GLM_MODEL // "glm-5.4") and .max_tokens == 4096 and (.messages | length == 1) and .messages[0].role == "user" and (.messages[0].content | type == "string")'\'' glm-request.json >/dev/null || exit 86' \
+  'repeat=1' \
+  'case "${GLM_STUB_RESPONSE_MODEL:-}" in' \
+  '  reflect-key)' \
+  '    GLM_STUB_RESPONSE_MODEL=$(sed -n '\''s/^header = "x-api-key: \(.*\)"$/\1/p'\'' "$config_file")' \
+  '    [ -n "$GLM_STUB_RESPONSE_MODEL" ] || exit 87 ;;' \
+  "  multi-wrong-then-bare) jq -n --arg text '$candidate' '{model:\"glm-wrong-seat\",content:[{type:\"text\",text:\$text}]}'; jq -n --slurpfile req glm-request.json '{model:\$req[0].model}'; exit 0 ;;" \
+  '  multi-right-twice) unset GLM_STUB_RESPONSE_MODEL; repeat=2 ;;' \
+  'esac' \
+  'for _ in $(seq "$repeat"); do' \
   "jq -n --arg text '$candidate' --slurpfile req glm-request.json '{id:\"msg_test\",type:\"message\",role:\"assistant\",content:[{type:\"text\",text:\$text}],stop_reason:\"end_turn\",usage:{input_tokens:12,output_tokens:34}} + (if env.GLM_STUB_RESPONSE_MODEL == \"absent\" then {} else {model:(env.GLM_STUB_RESPONSE_MODEL // \$req[0].model)} end)'" \
+  'done' \
   > "$GLM_CURL_BIN"
 chmod +x "$GLM_CURL_BIN"
 
@@ -272,7 +282,7 @@ assert_contains 'header = "x-api-key: glm-canary-key"' \
 # request so rejected inputs cannot pass by reusing an earlier curl capture.
 run_glm_adapter() {
   local case_name=$1 key_line=$2 model_override=$3 expected_rc=$4 diagnostic=$5
-  local stub_response_model=${6:-}
+  local stub_response_model=${6:-} server_value=${7:-}
   local case_dir="$TEST_TMP/glm-direct-$case_name" rc=0
   mkdir -p "$case_dir/out" "$case_dir/tmp"
   printf '%s\n' "$key_line" > "$case_dir/glm-key"
@@ -291,7 +301,15 @@ run_glm_adapter() {
     "$case_dir/prompt.txt" "$SOURCE_REPO" "$case_dir/out" \
     > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
   [ "$rc" -eq "$expected_rc" ] || fail "GLM $case_name returned $rc, expected $expected_rc"
-  assert_not_contains glm-canary-key "$case_dir/stderr" "$case_dir/stdout"
+  # stdout is the adapter's raw tee of the response body, so a server that
+  # echoes the key puts it there by design; diagnostics must never carry it.
+  assert_not_contains glm-canary-key "$case_dir/stderr"
+  if [ "$stub_response_model" != reflect-key ]; then
+    assert_not_contains glm-canary-key "$case_dir/stdout"
+  fi
+  if [ -n "$server_value" ]; then
+    assert_not_contains "$server_value" "$case_dir/stderr"
+  fi
   if [ "$expected_rc" -eq 0 ]; then
     assert_file_exists "$case_dir/tmp/glm-curl-request.json"
     grep -F -x 'header = "x-api-key: glm-canary-key"' \
@@ -326,11 +344,25 @@ run_glm_adapter invalid-value 'ZHIPU_API_KEY=glm-canary-key!' default 2 'contain
 run_glm_adapter model-override 'glm-canary-key' glm-5.2 0 ''
 run_glm_adapter invalid-model 'glm-canary-key' 'bad value' 2 'REVIEW_GLM_MODEL contains unsupported characters'
 run_glm_adapter response-model-mismatch 'glm-canary-key' default 1 \
-  'glm: response model mismatch (requested glm-5.4, got glm-5.3)' glm-5.3
+  'glm: response model mismatch (requested glm-5.4, got different)' glm-5.3 glm-5.3
 run_glm_adapter response-model-missing 'glm-canary-key' default 1 \
   'glm: response model mismatch (requested glm-5.4, got missing)' absent
 run_glm_adapter response-model-invalid 'glm-canary-key' default 1 \
-  'glm: response model mismatch (requested glm-5.4, got invalid)' 'glm 5.4'
+  'glm: response model mismatch (requested glm-5.4, got invalid)' 'glm 5.4' 'glm 5.4'
+run_glm_adapter response-multi-wrong-then-bare 'glm-canary-key' default 1 \
+  'glm: response model mismatch (requested glm-5.4, got missing)' \
+  multi-wrong-then-bare glm-wrong-seat
+run_glm_adapter response-multi-right-twice 'glm-canary-key' default 1 \
+  'glm: response model mismatch (requested glm-5.4, got missing)' multi-right-twice
+run_glm_adapter response-model-reflects-key 'glm-canary-key' default 1 \
+  'glm: response model mismatch (requested glm-5.4, got different)' reflect-key
+grep -F '"model": "glm-canary-key"' \
+  "$TEST_TMP/glm-direct-response-model-reflects-key/out/glm-response.json" >/dev/null ||
+  fail "GLM key-reflection stub did not echo the key into .model"
+glm_long_model=$(printf 'm%.0s' $(seq 129))
+run_glm_adapter response-model-too-long 'glm-canary-key' default 1 \
+  'glm: response model mismatch (requested glm-5.4, got invalid)' \
+  "$glm_long_model" "$glm_long_model"
 
 GLM_EMPTY_CURL_BIN="$FAKE_BIN/glm-empty-curl"
 # shellcheck disable=SC2016
