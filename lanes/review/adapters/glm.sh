@@ -11,7 +11,7 @@ response_file="$out_dir/glm-response.json"
 key_file=${GLM_KEY_FILE:-}
 api_url=https://api.z.ai/api/anthropic/v1/messages
 max_tokens=${REVIEW_GLM_MAX_TOKENS:-4096}
-model=${REVIEW_GLM_MODEL:-glm-5.3}
+model=${REVIEW_GLM_MODEL:-glm-5.4}
 curl_bin=${REVIEW_CURL_BIN:-/usr/bin/curl}
 
 [ -d "$out_dir" ] && [ ! -L "$out_dir" ] || exit 2
@@ -124,10 +124,29 @@ unset glm_key
 if [ "$rc" -ne 0 ]; then
   exit "$rc"
 fi
+# The body must be exactly one top-level JSON object whose string .model is the
+# requested model. Only fixed class words are printed, never server bytes.
+model_class=$(jq -r -s --arg model "$model" '
+  if length != 1 or (.[0] | type) != "object" or (.[0].model | type) != "string"
+  then "missing"
+  elif .[0].model == $model then "match"
+  elif (.[0].model | test("\\A[A-Za-z0-9._-]{1,128}\\z")) then "different"
+  else "invalid" end
+' "$response_file" 2>/dev/null) || model_class=missing
+case "$model_class" in
+  match|different|invalid) ;;
+  *) model_class=missing ;;
+esac
+if [ "$model_class" != match ]; then
+  printf 'glm: response model mismatch (requested %s, got %s)\n' \
+    "$model" "$model_class" >&2
+  exit 1
+fi
 [ ! -L "$candidate_file" ] || exit 2
 if [ -e "$candidate_file" ] && [ ! -f "$candidate_file" ]; then exit 2; fi
-if ! jq -e -r '
-  select(type == "object")
+if ! jq -e -r -s '
+  .[0]
+  | select(type == "object")
   | .content
   | select(type == "array")
   | map(select(type == "object" and .type == "text" and (.text | type == "string")) | .text)

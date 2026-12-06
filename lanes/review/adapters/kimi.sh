@@ -20,7 +20,7 @@ set +e
 (
   cd "$workdir"
   "$kimi_bin" -p "$(cat "$prompt_file")" \
-    -m kimi-code/k3 \
+    -m kimi-code/k3.1-pro \
     --output-format text
 ) | tee "$response_file"
 rc=$?
