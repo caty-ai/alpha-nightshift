@@ -124,6 +124,22 @@ unset glm_key
 if [ "$rc" -ne 0 ]; then
   exit "$rc"
 fi
+if ! jq -e --arg model "$model" 'type == "object" and .model == $model' \
+  "$response_file" >/dev/null 2>&1; then
+  got_model=$(jq -r 'if type == "object" and (.model | type == "string")
+    then "model:" + .model else "missing" end' "$response_file" 2>/dev/null) ||
+    got_model=missing
+  case "$got_model" in
+    model:*)
+      got_model=${got_model#model:}
+      [[ "$got_model" =~ ^[A-Za-z0-9._-]+$ ]] || got_model=invalid
+      ;;
+    *) got_model=missing ;;
+  esac
+  printf 'glm: response model mismatch (requested %s, got %s)\n' \
+    "$model" "$got_model" >&2
+  exit 1
+fi
 [ ! -L "$candidate_file" ] || exit 2
 if [ -e "$candidate_file" ] && [ ! -f "$candidate_file" ]; then exit 2; fi
 if ! jq -e -r '

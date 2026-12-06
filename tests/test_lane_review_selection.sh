@@ -119,13 +119,21 @@ expect_rejected '{"id":"x","repo":"r","target":"t","symptom":"s","kind":"k","con
 
 assert_contains '    --ignore-user-config' "$ROOT/lanes/review/adapters/codex.sh"
 assert_contains '    --disable multi_agent' "$ROOT/lanes/review/adapters/codex.sh"
-assert_contains '    -m gpt-6.2-astra' "$ROOT/lanes/review/adapters/codex.sh"
-assert_contains '    -c model_reasoning_effort=high' "$ROOT/lanes/review/adapters/codex.sh"
-! grep -F -e '--profile' "$ROOT/lanes/review/adapters/codex.sh" >/dev/null ||
-  fail "codex review adapter must not depend on a --profile"
-assert_contains '    -m kimi-code/k3.1-pro' "$ROOT/lanes/review/adapters/kimi.sh"
+assert_exact_line_once() {
+  [ -f "$2" ] && [ -r "$2" ] || fail "cannot read $2"
+  [ "$(grep -Fxc -e "$1" "$2")" -eq 1 ] ||
+    fail "$2 does not contain exactly one line: $1"
+}
+assert_exact_line_once "    -m gpt-6.2-astra \\" "$ROOT/lanes/review/adapters/codex.sh"
+assert_exact_line_once "    -c model_reasoning_effort=high \\" "$ROOT/lanes/review/adapters/codex.sh"
+profile_rc=0
+grep -F -e '--profile' "$ROOT/lanes/review/adapters/codex.sh" >/dev/null || profile_rc=$?
+[ "$profile_rc" -eq 1 ] ||
+  fail "codex review adapter must not depend on a --profile (grep status $profile_rc)"
+assert_exact_line_once "    -m kimi-code/k3.1-pro \\" "$ROOT/lanes/review/adapters/kimi.sh"
 assert_contains '    --output-format text' "$ROOT/lanes/review/adapters/kimi.sh"
-assert_contains '    -m grok-4.7' "$ROOT/lanes/review/adapters/grok.sh"
+assert_exact_line_once "    -m grok-4.7 \\" "$ROOT/lanes/review/adapters/grok.sh"
+assert_exact_line_once "    --effort high \\" "$ROOT/lanes/review/adapters/grok.sh"
 assert_contains '    --no-subagents' "$ROOT/lanes/review/adapters/grok.sh"
 assert_contains '      --permission-mode dontAsk' "$ROOT/lanes/review/adapters/opus.sh"
 [ "$(grep -Fxc "        --allowedTools Read,Glob,Grep \\" \

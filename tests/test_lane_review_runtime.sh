@@ -233,7 +233,7 @@ printf '%s\n' \
   'grep -F -x '\''header = "anthropic-version: 2023-06-01"'\'' "$config_file" >/dev/null || exit 84' \
   'grep -F -x '\''data-binary = "@glm-request.json"'\'' "$config_file" >/dev/null || exit 85' \
   'jq -e '\''.model == (env.REVIEW_GLM_MODEL // "glm-5.4") and .max_tokens == 4096 and (.messages | length == 1) and .messages[0].role == "user" and (.messages[0].content | type == "string")'\'' glm-request.json >/dev/null || exit 86' \
-  "jq -n --arg text '$candidate' '{id:\"msg_test\",type:\"message\",role:\"assistant\",model:\"glm-5.2\",content:[{type:\"text\",text:\$text}],stop_reason:\"end_turn\",usage:{input_tokens:12,output_tokens:34}}'" \
+  "jq -n --arg text '$candidate' --slurpfile req glm-request.json '{id:\"msg_test\",type:\"message\",role:\"assistant\",content:[{type:\"text\",text:\$text}],stop_reason:\"end_turn\",usage:{input_tokens:12,output_tokens:34}} + (if env.GLM_STUB_RESPONSE_MODEL == \"absent\" then {} else {model:(env.GLM_STUB_RESPONSE_MODEL // \$req[0].model)} end)'" \
   > "$GLM_CURL_BIN"
 chmod +x "$GLM_CURL_BIN"
 
@@ -272,6 +272,7 @@ assert_contains 'header = "x-api-key: glm-canary-key"' \
 # request so rejected inputs cannot pass by reusing an earlier curl capture.
 run_glm_adapter() {
   local case_name=$1 key_line=$2 model_override=$3 expected_rc=$4 diagnostic=$5
+  local stub_response_model=${6:-}
   local case_dir="$TEST_TMP/glm-direct-$case_name" rc=0
   mkdir -p "$case_dir/out" "$case_dir/tmp"
   printf '%s\n' "$key_line" > "$case_dir/glm-key"
@@ -280,6 +281,9 @@ run_glm_adapter() {
   local -a model_env=()
   if [ "$model_override" != default ]; then
     model_env=("REVIEW_GLM_MODEL=$model_override")
+  fi
+  if [ -n "$stub_response_model" ]; then
+    model_env+=("GLM_STUB_RESPONSE_MODEL=$stub_response_model")
   fi
   /usr/bin/env -i PATH="$PATH" TMPDIR="$case_dir/tmp" \
     GLM_KEY_FILE="$case_dir/glm-key" REVIEW_CURL_BIN="$GLM_CURL_BIN" \
@@ -298,6 +302,11 @@ run_glm_adapter() {
       "$case_dir/tmp/glm-curl-request.json" >/dev/null || fail "GLM $case_name sent the wrong model"
     [ "$(cat "$case_dir/out/candidates.jsonl")" = "$candidate" ] ||
       fail "GLM $case_name did not extract the response"
+  elif [ "$expected_rc" -eq 1 ]; then
+    assert_file_exists "$case_dir/tmp/glm-curl-request.json"
+    [ ! -e "$case_dir/out/candidates.jsonl" ] ||
+      fail "GLM $case_name left a candidate file behind"
+    assert_contains "$diagnostic" "$case_dir/stderr"
   else
     [ ! -e "$case_dir/tmp/glm-curl-config.txt" ] || fail "GLM $case_name called curl"
     [ ! -e "$case_dir/tmp/glm-curl-request.json" ] || fail "GLM $case_name sent a request"
@@ -316,6 +325,12 @@ run_glm_adapter invalid-name 'bad-name=glm-canary-key' default 2 'NAME must matc
 run_glm_adapter invalid-value 'ZHIPU_API_KEY=glm-canary-key!' default 2 'contains unsupported characters'
 run_glm_adapter model-override 'glm-canary-key' glm-5.2 0 ''
 run_glm_adapter invalid-model 'glm-canary-key' 'bad value' 2 'REVIEW_GLM_MODEL contains unsupported characters'
+run_glm_adapter response-model-mismatch 'glm-canary-key' default 1 \
+  'glm: response model mismatch (requested glm-5.4, got glm-5.3)' glm-5.3
+run_glm_adapter response-model-missing 'glm-canary-key' default 1 \
+  'glm: response model mismatch (requested glm-5.4, got missing)' absent
+run_glm_adapter response-model-invalid 'glm-canary-key' default 1 \
+  'glm: response model mismatch (requested glm-5.4, got invalid)' 'glm 5.4'
 
 GLM_EMPTY_CURL_BIN="$FAKE_BIN/glm-empty-curl"
 # shellcheck disable=SC2016
@@ -325,7 +340,7 @@ printf '%s\n' \
   '[ "$#" -eq 3 ] && [ "$1" = -q ] && [ "$2" = --config ] && [ "$3" = - ] || exit 81' \
   'case "$*" in *glm-canary-key*) exit 82 ;; esac' \
   'cat >/dev/null' \
-  'printf '\''%s\n'\'' '\''{"id":"msg_empty","type":"message","role":"assistant","model":"glm-5.2","content":[{"type":"text","text":"No structured findings were returned."}],"stop_reason":"end_turn"}'\''' \
+  'jq -n --slurpfile req glm-request.json '\''{"id":"msg_empty","type":"message","role":"assistant","model":$req[0].model,"content":[{"type":"text","text":"No structured findings were returned."}],"stop_reason":"end_turn"}'\''' \
   > "$GLM_EMPTY_CURL_BIN"
 chmod +x "$GLM_EMPTY_CURL_BIN"
 GLM_EMPTY_LANE="$TEST_TMP/glm-empty-lane"
