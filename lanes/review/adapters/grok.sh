@@ -21,7 +21,7 @@ set +e
   "$grok_bin" \
     --prompt-file "$prompt_file" \
     --cwd "$workdir" \
-    -m grok-4.5 \
+    -m grok-4.7 \
     --effort high \
     --always-approve \
     --max-turns 80 \

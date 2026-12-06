@@ -11,7 +11,7 @@ response_file="$out_dir/glm-response.json"
 key_file=${GLM_KEY_FILE:-}
 api_url=https://api.z.ai/api/anthropic/v1/messages
 max_tokens=${REVIEW_GLM_MAX_TOKENS:-4096}
-model=${REVIEW_GLM_MODEL:-glm-5.3}
+model=${REVIEW_GLM_MODEL:-glm-5.4}
 curl_bin=${REVIEW_CURL_BIN:-/usr/bin/curl}
 
 [ -d "$out_dir" ] && [ ! -L "$out_dir" ] || exit 2

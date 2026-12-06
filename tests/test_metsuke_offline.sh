@@ -368,7 +368,7 @@ printf '%s\n' \
   'set -euo pipefail' \
   '[ "$#" -eq 6 ]' \
   '[ "$1" = -p ]' \
-  '[ "$3" = -m ] && [ "$4" = kimi-code/k3 ]' \
+  '[ "$3" = -m ] && [ "$4" = kimi-code/k3.1-pro ]' \
   '[ "$5" = --output-format ] && [ "$6" = text ]' \
   'prompt=$2' \
   'mode=$(basename "$0" | sed "s/^kimi-//")' \

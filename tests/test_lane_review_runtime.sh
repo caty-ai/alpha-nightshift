@@ -232,7 +232,7 @@ printf '%s\n' \
   'grep -F -x '\''header = "x-api-key: glm-canary-key"'\'' "$config_file" >/dev/null || exit 83' \
   'grep -F -x '\''header = "anthropic-version: 2023-06-01"'\'' "$config_file" >/dev/null || exit 84' \
   'grep -F -x '\''data-binary = "@glm-request.json"'\'' "$config_file" >/dev/null || exit 85' \
-  'jq -e '\''.model == (env.REVIEW_GLM_MODEL // "glm-5.3") and .max_tokens == 4096 and (.messages | length == 1) and .messages[0].role == "user" and (.messages[0].content | type == "string")'\'' glm-request.json >/dev/null || exit 86' \
+  'jq -e '\''.model == (env.REVIEW_GLM_MODEL // "glm-5.4") and .max_tokens == 4096 and (.messages | length == 1) and .messages[0].role == "user" and (.messages[0].content | type == "string")'\'' glm-request.json >/dev/null || exit 86' \
   "jq -n --arg text '$candidate' '{id:\"msg_test\",type:\"message\",role:\"assistant\",model:\"glm-5.2\",content:[{type:\"text\",text:\$text}],stop_reason:\"end_turn\",usage:{input_tokens:12,output_tokens:34}}'" \
   > "$GLM_CURL_BIN"
 chmod +x "$GLM_CURL_BIN"
@@ -292,7 +292,7 @@ run_glm_adapter() {
     assert_file_exists "$case_dir/tmp/glm-curl-request.json"
     grep -F -x 'header = "x-api-key: glm-canary-key"' \
       "$case_dir/tmp/glm-curl-config.txt" >/dev/null || fail "GLM $case_name sent the wrong key"
-    local expected_model=glm-5.3
+    local expected_model=glm-5.4
     if [ "$model_override" != default ]; then expected_model=$model_override; fi
     jq -e --arg model "$expected_model" '.model == $model' \
       "$case_dir/tmp/glm-curl-request.json" >/dev/null || fail "GLM $case_name sent the wrong model"

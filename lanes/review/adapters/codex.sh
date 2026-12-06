@@ -23,7 +23,8 @@ set +e
     --ignore-user-config \
     --ignore-rules \
     --disable multi_agent \
-    --profile sol \
+    -m gpt-6.2-astra \
+    -c model_reasoning_effort=high \
     --sandbox read-only \
     --skip-git-repo-check \
     --ephemeral \
