@@ -4,14 +4,14 @@
   "generator_version": "repo-state-gen v1",
   "repo": "caty-ai/alpha-nightshift",
   "stamp_mode": "auto",
-  "generated_at": "2026-09-17T19:28:23Z",
-  "describes_commit": "44346ab3f46fa969c20a17583a25e024144efd62",
-  "describes_commit_date": "2026-09-17T19:28:23Z",
+  "generated_at": "2026-12-06T15:33:48Z",
+  "describes_commit": "e8201548ad7223fd28fde86e90b2ba7836e3fbe6",
+  "describes_commit_date": "2026-12-06T15:33:48Z",
   "branch": "main",
   "latest_tag": "v0.7.1",
   "latest_release_url": "https://github.com/caty-ai/alpha-nightshift/releases/tag/v0.7.1",
   "agents_entry": null,
   "canonical_api": "https://api.github.com/repos/caty-ai/alpha-nightshift/commits/main",
-  "canonical_raw": "https://raw.githubusercontent.com/caty-ai/alpha-nightshift/44346ab3f46fa969c20a17583a25e024144efd62/status.json",
+  "canonical_raw": "https://raw.githubusercontent.com/caty-ai/alpha-nightshift/e8201548ad7223fd28fde86e90b2ba7836e3fbe6/status.json",
   "freshness_contract": "SHA comparison only; dates may only ever trigger distrust. Protocol: docs/repo-state/spec.md, section 'Reader protocol'."
 }
